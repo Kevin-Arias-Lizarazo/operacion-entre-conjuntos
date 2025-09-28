@@ -1,9 +1,10 @@
+import React from 'react';
 import './App.css';
-import { useMainController } from './controller/mainController';
 import SetsColumn from './view/components/SetsColumn';
 import PlaygroundColumn from './view/components/PlaygroundColumn';
-import { OperationsColumn } from './view/components/OperationsColumn';
+import { OperationsColumn } from './view/components/OperationsColumn'; // Corregido: import nombrado
 import NotificationSidebar from './view/components/NotificationSidebar';
+import { useMainController } from './controller/mainController';
 
 function App() {
   const {
@@ -24,33 +25,28 @@ function App() {
   } = useMainController();
 
   return (
-    <div className="App">
-      <header className="App-header">
-        <h1>Calculadora de Conjuntos Reactiva</h1>
-      </header>
-      <main className="main-container">
-        <SetsColumn 
-          sets={baseSets} 
-          onAddSet={handleAddBaseSet}
-          onRemoveSet={handleRemoveBaseSet}
-          onRenameSet={handleRenameBaseSet}
-          onUpdateElements={handleUpdateBaseSetElements} 
-        />
-        <PlaygroundColumn 
-          calculatedSets={calculatedSets} 
-          onDefineSet={handleDefineCalculatedSet} 
-        />
-        <OperationsColumn 
-          customOperations={customOperations} 
-          handleDefineOperation={handleDefineOperation}
-          handleRemoveOperation={handleRemoveOperation}
-        />
-      </main>
-      <NotificationSidebar 
+    <div className="app-container">
+      <SetsColumn 
+        sets={baseSets}
+        onAddSet={handleAddBaseSet}
+        onRemoveSet={handleRemoveBaseSet}
+        onRenameSet={handleRenameBaseSet}
+        onUpdateElements={handleUpdateBaseSetElements}
+      />
+      <PlaygroundColumn 
+        calculatedSets={calculatedSets}
+        onDefineSet={handleDefineCalculatedSet}
+      />
+      <OperationsColumn 
+        customOperations={customOperations}
+        handleDefineOperation={handleDefineOperation}
+        handleRemoveOperation={handleRemoveOperation}
+      />
+      <NotificationSidebar
         isVisible={isSidebarVisible}
-        errors={errors} 
-        onClearError={clearError}
+        errors={errors}
         onClose={handleCloseSidebar}
+        onClearError={clearError}
       />
     </div>
   );
