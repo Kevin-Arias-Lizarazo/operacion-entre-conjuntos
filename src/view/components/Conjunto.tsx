@@ -1,6 +1,5 @@
 import React from 'react';
-import { useSetName } from '../hooks/useSetName'; 
-import { useSetElements } from '../hooks/useSetElements';
+import { useSetName, useSetElements } from '../hooks/useInput';
 
 interface IProps {
   name: string;
@@ -12,30 +11,25 @@ interface IProps {
 
 const Conjunto: React.FC<IProps> = ({ name, elements, onRename, onUpdateElements, onRemove }) => {
 
-  const nameInput = useSetName(name, (newName) => onRename(name, newName));
-  const elementsInput = useSetElements(elements, (newElements) => onUpdateElements(name, newElements));
+  const nameInput = useSetName(name, name, onRename);
+  const elementsInput = useSetElements(null, elements, name, onUpdateElements);
   
-  const isUniverse = name === 'U';
-
   return (
-    <div className={`conjunto-container ${isUniverse ? 'is-universe' : ''}`}>
+    <div className={'conjunto-container'}>
       <input 
         {...nameInput} 
         className="set-name-input" 
-        readOnly={isUniverse} 
       />
       <span className="set-equals"> = </span>
       <span className="set-brace">{'{'}</span>
       <input 
         {...elementsInput} 
         className="set-elements-input" 
-        readOnly={isUniverse} 
       />
       <span className="set-brace">{'}'}</span>
       <button 
         onClick={() => onRemove(name)} 
-        className="remove-btn" 
-        disabled={isUniverse}
+        className="remove-btn"
       >
         ×
       </button>

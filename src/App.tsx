@@ -1,45 +1,56 @@
-import React from 'react';
+import './App.css';
 import { useMainController } from './controller/mainController';
 import SetsColumn from './view/components/SetsColumn';
 import PlaygroundColumn from './view/components/PlaygroundColumn';
+import { OperationsColumn } from './view/components/OperationsColumn';
 import NotificationSidebar from './view/components/NotificationSidebar';
-import './App.css';
 
 function App() {
-  const controller = useMainController();
-  const [isNotificationsVisible, setNotificationsVisible] = React.useState(false);
+  const {
+    baseSets,
+    calculatedSets,
+    customOperations,
+    errors,
+    isSidebarVisible,
+    clearError,
+    handleCloseSidebar,
+    handleAddBaseSet,
+    handleRemoveBaseSet,
+    handleRenameBaseSet,
+    handleUpdateBaseSetElements,
+    handleDefineCalculatedSet,
+    handleDefineOperation,
+    handleRemoveOperation,
+  } = useMainController();
 
   return (
-    <div className="app-container">
-      <header className="app-header">
+    <div className="App">
+      <header className="App-header">
         <h1>Calculadora de Conjuntos Reactiva</h1>
-        <button 
-          className={`notification-toggle ${controller.errors.length > 0 ? 'has-errors' : ''}`}
-          onClick={() => setNotificationsVisible(v => !v)}
-        >
-          Notificaciones ({controller.errors.length})
-        </button>
       </header>
-      
-      <main className="main-content">
+      <main className="main-container">
         <SetsColumn 
-          sets={controller.baseSets} 
-          onUpdateElements={controller.handleUpdateBaseSetElements}
-          onAddSet={controller.handleAddBaseSet}
-          onRemoveSet={controller.handleRemoveBaseSet}
-          onRenameSet={controller.handleRenameBaseSet}
+          sets={baseSets} 
+          onAddSet={handleAddBaseSet}
+          onRemoveSet={handleRemoveBaseSet}
+          onRenameSet={handleRenameBaseSet}
+          onUpdateElements={handleUpdateBaseSetElements} 
         />
         <PlaygroundColumn 
-          calculatedSets={controller.calculatedSets} 
-          onDefineSet={controller.handleDefineCalculatedSet}
+          calculatedSets={calculatedSets} 
+          onDefineSet={handleDefineCalculatedSet} 
+        />
+        <OperationsColumn 
+          customOperations={customOperations} 
+          handleDefineOperation={handleDefineOperation}
+          handleRemoveOperation={handleRemoveOperation}
         />
       </main>
-
       <NotificationSidebar 
-        isVisible={isNotificationsVisible} 
-        errors={controller.errors} 
-        onClearError={controller.clearError} 
-        onClose={() => setNotificationsVisible(false)}
+        isVisible={isSidebarVisible}
+        errors={errors} 
+        onClearError={clearError}
+        onClose={handleCloseSidebar}
       />
     </div>
   );
