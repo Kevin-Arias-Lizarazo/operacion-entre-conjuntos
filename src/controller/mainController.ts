@@ -7,6 +7,18 @@ export interface IError {
   timestamp: string;
 }
 
+// Tipos para la modal y la detección de dependencias
+export type TTargetType = 'baseSet' | 'calculatedSet' | 'operation';
+
+export interface IModalState {
+  isOpen: boolean;
+  title: string;
+  message: string;
+  targetName: string | null;
+  targetType: TTargetType | null;
+  dependencies: string[];
+}
+
 export function useMainController() {
   // --- ESTADOS ---
   const [baseSets, setBaseSets] = useState<TBaseSetCollection>(new Map());
@@ -14,106 +26,158 @@ export function useMainController() {
   const [customOperations, setCustomOperations] = useState<Map<string, ICustomOperation>>(new Map());
   const [errors, setErrors] = useState<IError[]>([]);
   const [isSidebarVisible, setIsSidebarVisible] = useState(false);
+  const [modalState, setModalState] = useState<IModalState>({ 
+    isOpen: false, title: '', message: '', targetName: null, targetType: null, dependencies: [] 
+  });
 
   // --- SINCRONIZACIÓN CON LOS MODELOS ---
   useEffect(() => {
-    const syncSets = () => {
+    const syncAll = () => {
       setBaseSets(setsModel.getBaseSets());
       setCalculatedSets(setsModel.getCalculatedSets());
-    };
-    const syncOps = () => {
       setCustomOperations(operationsModel.getCustomOperations());
     };
-
-    const setsUnsubscribe = setsModel.eventManager.on('change', syncSets);
-    const opsUnsubscribe = operationsModel.eventManager.on('change', syncOps);
-
-    syncSets();
-    syncOps();
-
+    const setsUnsubscribe = setsModel.eventManager.on('change', syncAll);
+    const opsUnsubscribe = operationsModel.eventManager.on('change', syncAll);
+    syncAll();
     return () => {
       setsUnsubscribe();
       opsUnsubscribe();
     };
   }, []);
 
-  // --- GESTIÓN DE ERRORES Y SIDEBAR ---
+  // --- LÓGICA DE DETECCIÓN DE DEPENDENCIAS ---
+  const getDependencyTree = useCallback((name: string): string[] => {
+    const dependencies = new Set<string>();
+    const toCheck = [name];
+    
+    while (toCheck.length > 0) {
+      const currentName = toCheck.pop()!;
+      if (dependencies.has(currentName)) continue;
+      dependencies.add(currentName);
+
+      const regex = new RegExp(`\\b${currentName}\\b`);
+
+      calculatedSets.forEach((set, setName) => {
+        if (regex.test(set.definition)) {
+          toCheck.push(setName);
+        }
+      });
+
+      customOperations.forEach((op, opName) => {
+        if (regex.test(op.expression.join(' '))) {
+          toCheck.push(opName);
+        }
+      });
+    }
+
+    return Array.from(dependencies);
+  }, [calculatedSets, customOperations]);
+
+  // --- MANEJADORES DE LA MODAL ---
+  const handleCloseModal = () => {
+    setModalState({ isOpen: false, title: '', message: '', targetName: null, targetType: null, dependencies: [] });
+  };
+
+  const handleConfirmCascadingDelete = () => {
+    if (!modalState.targetName || !modalState.targetType) return;
+
+    // Elimina en orden inverso para evitar errores de dependencia
+    const reversedDependencies = [...modalState.dependencies].reverse();
+
+    reversedDependencies.forEach(depName => {
+      if (calculatedSets.has(depName)) {
+        setsModel.removeCalculatedSet(depName);
+      } else if (customOperations.has(depName)) {
+        operationsModel.removeCustomOperation(depName);
+      } else if (baseSets.has(depName)) {
+        setsModel.removeBaseSet(depName);
+      }
+    });
+
+    handleCloseModal();
+  };
+
+  // Lógica para mostrar dependencias (a implementar con resaltado)
+  const handleShowDependencies = () => {
+    console.log("Dependencias a resaltar:", modalState.dependencies);
+    // Aquí se implementará la lógica de resaltado
+    handleCloseModal(); // Por ahora, solo cerramos la modal
+  };
+
+  // --- MANEJADORES DE ACCIONES (CON LÓGICA DE MODAL) ---
+  const createDeleteHandler = (targetType: TTargetType) => useCallback((name: string) => {
+    const deps = getDependencyTree(name);
+    const otherDeps = deps.filter(d => d !== name);
+
+    if (otherDeps.length > 0) {
+      setModalState({
+        isOpen: true,
+        title: 'Confirmar Eliminación',
+        message: `El elemento \'${name}\' es usado por ${otherDeps.length} otro(s) elemento(s). Si lo eliminas, se eliminarán todas las dependencias en cascada.`,
+        targetName: name,
+        targetType,
+        dependencies: deps,
+      });
+    } else {
+      // Sin dependencias, eliminar directamente
+      if (targetType === 'baseSet') setsModel.removeBaseSet(name);
+      if (targetType === 'calculatedSet') setsModel.removeCalculatedSet(name);
+      if (targetType === 'operation') operationsModel.removeCustomOperation(name);
+    }
+  }, [getDependencyTree]);
+
+  const handleRemoveBaseSet = createDeleteHandler('baseSet');
+  const handleRemoveCalculatedSet = createDeleteHandler('calculatedSet');
+  const handleRemoveOperation = createDeleteHandler('operation');
+  
+  // ... (otros manejadores con la corrección)
   const addError = useCallback((message: string) => {
     setErrors(prev => [{ message, timestamp: new Date().toLocaleTimeString() }, ...prev].slice(0, 10));
     setIsSidebarVisible(true);
   }, []);
 
-  const clearError = useCallback((index: number) => {
-    setErrors(prev => prev.filter((_, i) => i !== index));
-  }, []);
-
-  const handleCloseSidebar = useCallback(() => {
-    setIsSidebarVisible(false);
-  }, []);
-
-  // --- MANEJADORES DE ACCIONES ---
+  const clearError = (index: number) => setErrors(prev => prev.filter((_, i) => i !== index));
+  const handleCloseSidebar = () => setIsSidebarVisible(false);
 
   const handleAddBaseSet = useCallback(() => {
-    const allNames = [
-      ...Array.from(baseSets.keys()),
-      ...Array.from(calculatedSets.keys())
-    ];
-    
+    const allNames = [...baseSets.keys(), ...calculatedSets.keys()];
     let nextName = '';
-    for (let i = 65; i <= 90; i++) { // A-Z ASCII codes
+    for (let i = 65; i <= 90; i++) {
       const letter = String.fromCharCode(i);
-      if (!allNames.includes(letter)) {
-        nextName = letter;
-        break;
-      }
+      if (!allNames.includes(letter)) { nextName = letter; break; }
     }
-
     if (nextName) {
       const result = setsModel.addBaseSet(nextName);
-      if (!result.success) {
-        addError(result.error || 'Error añadiendo conjunto base.');
-      }
+      if (!result.success) addError(result.error || 'Error');
     } else {
-      addError("No se pueden añadir más conjuntos base (A-Z están en uso).");
+      addError("Todos los nombres de conjuntos (A-Z) están en uso.");
     }
   }, [baseSets, calculatedSets, addError]);
 
-  const handleRemoveBaseSet = useCallback((name: string) => {
-    setsModel.removeBaseSet(name);
-  }, []);
-
   const handleRenameBaseSet = useCallback((oldName: string, newName: string) => {
     const result = setsModel.renameBaseSet(oldName, newName);
-    if (!result.success) addError(result.error || 'Error renombrando conjunto base.');
+    if (!result.success) addError(result.error || 'Error');
   }, [addError]);
 
   const handleUpdateBaseSetElements = useCallback((name: string, elements: string[]) => {
     setsModel.updateBaseSetElements(name, new Set(elements));
   }, []);
-  
+
   const handleDefineCalculatedSet = useCallback((definition: string) => {
     const [name, ...exprParts] = definition.split('=');
-    const expression = exprParts.join('=').trim();
-    if (!name || !expression) {
+    if (!name || !exprParts.length) {
       addError('La definición debe tener el formato "C = A u B".');
       return;
     }
-    const result = setsModel.defineCalculatedSet(name.trim(), expression);
-    if (!result.success) {
-      addError(result.error || 'Error al definir el conjunto calculado.');
-    }
+    const result = setsModel.defineCalculatedSet(name.trim(), exprParts.join('=').trim());
+    if (!result.success) addError(result.error || 'Error');
   }, [addError]);
 
   const handleDefineOperation = useCallback((definition: string) => {
     const result = operationsModel.defineCustomOperation(definition);
-    if (!result.success) {
-      addError(result.error || 'Error al definir la operación.');
-    }
+    if (!result.success) addError(result.error || 'Error');
   }, [addError]);
-
-  const handleRemoveOperation = useCallback((name: string) => {
-    operationsModel.removeCustomOperation(name);
-  }, []);
 
 
   // --- EXPOSICIÓN DEL CONTROLADOR ---
@@ -123,6 +187,7 @@ export function useMainController() {
     customOperations,
     errors,
     isSidebarVisible,
+    modalState, // Exportar estado de la modal
     clearError,
     handleCloseSidebar,
     handleAddBaseSet,
@@ -132,5 +197,9 @@ export function useMainController() {
     handleDefineCalculatedSet,
     handleDefineOperation,
     handleRemoveOperation,
+    handleRemoveCalculatedSet,
+    handleCloseModal, // Exportar manejadores de la modal
+    handleConfirmCascadingDelete,
+    handleShowDependencies,
   };
 }

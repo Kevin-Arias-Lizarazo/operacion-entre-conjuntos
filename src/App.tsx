@@ -2,8 +2,9 @@ import React from 'react';
 import './App.css';
 import SetsColumn from './view/components/SetsColumn';
 import PlaygroundColumn from './view/components/PlaygroundColumn';
-import { OperationsColumn } from './view/components/OperationsColumn'; // Corregido: import nombrado
+import { OperationsColumn } from './view/components/OperationsColumn';
 import NotificationSidebar from './view/components/NotificationSidebar';
+import ConfirmationModal from './view/components/ConfirmationModal'; // 1. Importar la modal
 import { useMainController } from './controller/mainController';
 
 function App() {
@@ -13,6 +14,7 @@ function App() {
     customOperations,
     errors,
     isSidebarVisible,
+    modalState, // 2. Obtener estado y manejadores de la modal
     clearError,
     handleCloseSidebar,
     handleAddBaseSet,
@@ -20,8 +22,12 @@ function App() {
     handleRenameBaseSet,
     handleUpdateBaseSetElements,
     handleDefineCalculatedSet,
+    handleRemoveCalculatedSet,
     handleDefineOperation,
     handleRemoveOperation,
+    handleCloseModal,
+    handleConfirmCascadingDelete,
+    handleShowDependencies,
   } = useMainController();
 
   return (
@@ -36,6 +42,7 @@ function App() {
       <PlaygroundColumn 
         calculatedSets={calculatedSets}
         onDefineSet={handleDefineCalculatedSet}
+        onRemoveSet={handleRemoveCalculatedSet}
       />
       <OperationsColumn 
         customOperations={customOperations}
@@ -47,6 +54,15 @@ function App() {
         errors={errors}
         onClose={handleCloseSidebar}
         onClearError={clearError}
+      />
+      {/* 3. Renderizar la modal y pasarle las props */}
+      <ConfirmationModal 
+        isOpen={modalState.isOpen}
+        title={modalState.title}
+        message={modalState.message}
+        onCancel={handleCloseModal}
+        onShowDependencies={handleShowDependencies}
+        onConfirm={handleConfirmCascadingDelete}
       />
     </div>
   );

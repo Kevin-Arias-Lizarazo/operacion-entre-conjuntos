@@ -5,12 +5,13 @@ import CalculatedSetView from './CalculatedSetView';
 interface IProps {
   calculatedSets: TCalculatedSetCollection;
   onDefineSet: (definition: string) => void;
+  onRemoveSet: (name: string) => void;
 }
 
 /**
  * Columna derecha de la UI. Contiene el área para definir y ver conjuntos calculados.
  */
-const PlaygroundColumn: React.FC<IProps> = ({ calculatedSets, onDefineSet }) => {
+const PlaygroundColumn: React.FC<IProps> = ({ calculatedSets, onDefineSet, onRemoveSet }) => {
   const [newDefinition, setNewDefinition] = useState('');
 
   const handleDefineClick = () => {
@@ -39,7 +40,11 @@ const PlaygroundColumn: React.FC<IProps> = ({ calculatedSets, onDefineSet }) => 
 
       <div className="calculated-sets-list">
         {Array.from(calculatedSets.values()).map(set => (
-          <CalculatedSetView key={set.name} set={set} />
+          <CalculatedSetView 
+            key={set.name} 
+            set={set}
+            onRemove={onRemoveSet}
+          />
         ))}
       </div>
     </div>

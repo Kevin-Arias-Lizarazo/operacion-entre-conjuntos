@@ -70,7 +70,6 @@
   border-left: 3px solid #007bff;
 }
 
-
 .set-item {
   display: flex;
   flex-direction: column;
@@ -147,4 +146,60 @@
   cursor: pointer;
   font-size: 1em;
   margin-left: 10px;
+}
+
+/* Estilos para el componente Conjunto */
+.conjunto-container {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background-color: #fff;
+  margin-bottom: 8px;
+}
+
+.set-name-input {
+  flex: 1 0 50px; /* Proporción 1, base de 50px */
+  font-weight: bold;
+  font-family: monospace;
+  font-size: 1.1em;
+  border: none;
+  background: transparent;
+  text-align: center;
+}
+
+.set-elements-input {
+  flex: 4 0 100px; /* Proporción 4, base de 100px */
+  font-family: monospace;
+  border: none;
+  background: transparent;
+}
+
+.set-name-input:focus, .set-elements-input:focus {
+  outline: none;
+  background-color: #f0f8ff; /* Un sutil resaltado al enfocar */
+}
+
+.set-equals,
+.set-brace {
+  font-family: monospace;
+  font-size: 1.1em;
+  color: #888;
+  margin: 0 4px;
+}
+
+.remove-btn {
+  border: none;
+  background: transparent;
+  color: #ff4d4d;
+  font-size: 1.4em;
+  font-weight: bold;
+  cursor: pointer;
+  padding: 0 8px;
+  line-height: 1;
+}
+
+.remove-btn:hover {
+  color: #cc0000;
 }
