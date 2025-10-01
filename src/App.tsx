@@ -4,7 +4,7 @@ import SetsColumn from './view/components/SetsColumn';
 import PlaygroundColumn from './view/components/PlaygroundColumn';
 import { OperationsColumn } from './view/components/OperationsColumn';
 import NotificationSidebar from './view/components/NotificationSidebar';
-import ConfirmationModal from './view/components/ConfirmationModal'; // 1. Importar la modal
+import ConfirmationModal from './view/components/ConfirmationModal';
 import { useMainController } from './controller/mainController';
 
 function App() {
@@ -14,9 +14,10 @@ function App() {
     customOperations,
     errors,
     isSidebarVisible,
-    modalState, // 2. Obtener estado y manejadores de la modal
+    modalState,
     clearError,
     handleCloseSidebar,
+    handleOpenSidebar, // <-- Añadir esta línea
     handleAddBaseSet,
     handleRemoveBaseSet,
     handleRenameBaseSet,
@@ -31,31 +32,41 @@ function App() {
   } = useMainController();
 
   return (
-    <div className="app-container">
-      <SetsColumn 
-        sets={baseSets}
-        onAddSet={handleAddBaseSet}
-        onRemoveSet={handleRemoveBaseSet}
-        onRenameSet={handleRenameBaseSet}
-        onUpdateElements={handleUpdateBaseSetElements}
-      />
-      <PlaygroundColumn 
-        calculatedSets={calculatedSets}
-        onDefineSet={handleDefineCalculatedSet}
-        onRemoveSet={handleRemoveCalculatedSet}
-      />
-      <OperationsColumn 
-        customOperations={customOperations}
-        handleDefineOperation={handleDefineOperation}
-        handleRemoveOperation={handleRemoveOperation}
-      />
+    <div className="App">
+      <header className="App-header">
+        <h1>Calculadora de Conjuntos</h1>
+        {errors.length > 0 && (
+          <button onClick={handleOpenSidebar} className="notification-button">
+            <span className="notification-badge">{errors.length}</span>
+            Notificaciones
+          </button>
+        )}
+      </header>
+      <main className="main-container">
+        <SetsColumn 
+          sets={baseSets}
+          onAddSet={handleAddBaseSet}
+          onRemoveSet={handleRemoveBaseSet}
+          onRenameSet={handleRenameBaseSet}
+          onUpdateElements={handleUpdateBaseSetElements}
+        />
+        <PlaygroundColumn 
+          calculatedSets={calculatedSets}
+          onDefineSet={handleDefineCalculatedSet}
+          onRemoveSet={handleRemoveCalculatedSet}
+        />
+        <OperationsColumn 
+          customOperations={customOperations}
+          handleDefineOperation={handleDefineOperation}
+          handleRemoveOperation={handleRemoveOperation}
+        />
+      </main>
       <NotificationSidebar
         isVisible={isSidebarVisible}
         errors={errors}
         onClose={handleCloseSidebar}
         onClearError={clearError}
       />
-      {/* 3. Renderizar la modal y pasarle las props */}
       <ConfirmationModal 
         isOpen={modalState.isOpen}
         title={modalState.title}

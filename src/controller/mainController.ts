@@ -139,6 +139,7 @@ export function useMainController() {
 
   const clearError = (index: number) => setErrors(prev => prev.filter((_, i) => i !== index));
   const handleCloseSidebar = () => setIsSidebarVisible(false);
+  const handleOpenSidebar = () => setIsSidebarVisible(true);
 
   const handleAddBaseSet = useCallback(() => {
     const allNames = [...baseSets.keys(), ...calculatedSets.keys()];
@@ -190,6 +191,7 @@ export function useMainController() {
     modalState, // Exportar estado de la modal
     clearError,
     handleCloseSidebar,
+    handleOpenSidebar, // <-- Añadir esta línea
     handleAddBaseSet,
     handleRemoveBaseSet,
     handleRenameBaseSet,
