@@ -1,125 +1,218 @@
-:root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+/* --- RESET Y GLOBALES --- */
+body {
+  margin: 0;
+  font-family: var(--font-family-main);
+  background-color: var(--color-background);
+  color: var(--color-text-main);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  line-height: 1.6;
 }
 
-.name,
-.elementos {
-  border: 0 solid black;
-  background-color: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.87);
+* {
+  box-sizing: border-box;
 }
 
-input {
-  background-color: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.87);
-  max-width: 26rem;
+/* --- LAYOUT PRINCIPAL --- */
+.app-container {
+  display: flex;
+  justify-content: space-around;
+  padding: 20px;
+  gap: 20px;
+  min-height: 100vh;
 }
 
-.elementos {
-  width: 20rem;
-  text-align: center;
+.column {
+  background-color: var(--color-background-secondary);
+  border-radius: 8px;
+  padding: 20px;
+  flex: 1;
+  max-width: 450px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
-.name {
-  width: 1rem;
-  text-align: center;
+hr {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 20px 0;
 }
 
-.quitar {
-  background-color: rgba(255, 0, 0, 0.5);
-  color: #fff;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 0, 0, 0.1);
-  margin: 1px;
+/* --- CABECERAS Y TÍTULOS --- */
+.column-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
 }
 
-.quitar:hover {
-  background-color: rgb(106, 26, 26);
-  border: 3px solid rgb(161, 10, 10);
+h2, h3 {
+  color: var(--color-text-title);
   margin: 0;
+  font-weight: 600;
 }
 
-.agregar {
-  width: 26rem;
-  height: auto;
-  background-color: rgb(0, 229, 122);
-  border-radius: 30px;
-  margin-top: 1px;
-  border: 2px solid #242424;
+p.description {
+  font-size: 0.9rem;
+  color: var(--color-text-main);
+  opacity: 0.8;
+  margin-bottom: 15px;
 }
 
-.agregar:hover {
-  border-color: rgb(0, 229, 122);
+/* --- BOTONES --- */
+button, .button {
+  background-color: var(--color-accent);
+  color: var(--color-background-secondary);
+  border: none;
+  padding: 10px 15px;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.1s ease;
 }
 
-.outputs {
+button:hover, .button:hover {
+  background-color: var(--color-accent-secondary);
+}
+
+button:active, .button:active {
+  transform: translateY(1px);
+}
+
+.add-btn, .remove-btn, .delete-button {
+  background: none;
+  border: none;
+  color: var(--color-text-main);
+  font-size: 1.5rem;
+  cursor: pointer;
+  padding: 0 5px;
+  transition: color 0.2s ease;
+}
+
+.add-btn:hover {
+  color: var(--color-success);
+}
+
+.remove-btn:hover, .delete-button:hover {
+  color: var(--color-error);
+}
+
+/* --- INPUTS Y FORMULARIOS --- */
+input[type='text'], .definition-input {
+  background-color: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 10px;
+  color: var(--color-text-main);
+  font-family: var(--font-family-monospace);
+  width: 100%;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+input[type='text']:focus, .definition-input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-secondary);
+}
+
+.definition-form, .definition-area {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+/* --- LISTAS DE CONJUNTOS Y OPERACIONES --- */
+.column-content, .sets-list, .calculated-sets-list {
   display: flex;
   flex-direction: column;
-  width: 50%;
-  height: auto;
+  gap: 15px;
 }
 
-.inputs {
-  margin-top: 2rem;
-  width: 50%;
-  height: auto;
+.conjunto-container, .set-item-wrapper {
   display: flex;
-  flex-direction: column;
-}
-
-.columnas {
   align-items: center;
-  display: flex;
-  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  background-color: var(--color-background);
+  border-radius: 6px;
 }
 
-/*
-.conjunto {
-  height: 1.5rem;
-  width: 30rem;
-  display: flex;
-  flex-direction: row;
-  margin: 3px;
-}
-*/
-.grafica {
-  width: 50rem;
-  position: relative;
-  display: flex;
-  margin: 1rem;
-  flex-direction: row;
+.set-name-input, .set-elements-input {
+  background: none;
+  border: none;
+  color: var(--color-accent);
+  font-weight: bold;
+  font-family: var(--font-family-monospace);
+  padding: 4px;
 }
 
-.separados {
-  margin: 2px;
+.set-name-input {
+  width: 40px;
+  text-align: center;
+}
+
+.set-elements-input {
+  flex: 1;
+  min-width: 50px;
+}
+
+.set-brace, .set-equals {
+  color: var(--color-text-main);
+  font-family: var(--font-family-monospace);
+}
+
+/* --- ITEMS DE OPERACIONES PERSONALIZADAS --- */
+.custom-op-item {
+  justify-content: space-between;
+}
+
+.custom-op-item .set-item {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.custom-op-item .set-name {
+  color: var(--color-accent-secondary);
+  font-weight: bold;
+  font-family: var(--font-family-monospace);
+}
+
+.custom-op-item .set-def {
+  color: var(--color-text-main);
+  font-family: var(--font-family-monospace);
+  font-size: 0.9rem;
+}
+
+/* --- CONJUNTOS CALCULADOS --- */
+.calculated-set-view {
+  padding: 12px;
+  background-color: var(--color-background);
+  border-radius: 6px;
+  font-family: var(--font-family-monospace);
+}
+
+.calculated-set-view .header {
+  display: flex;
+  justify-content: space-between;
   align-items: center;
+  font-weight: bold;
 }
 
-.diagrama {
-  width: 20rem;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid #fff;
-
+.calculated-set-view .name {
+  color: var(--color-accent);
 }
 
-.interseccion2 {
-  position: absolute;
-  right: 20rem;
+.calculated-set-view .result {
+  margin-top: 8px;
+  color: var(--color-text-main);
+  word-break: break-all;
 }
 
-.interseccion1 {
-  position: absolute;
-  left: 25%;
+.calculated-set-view .error {
+  margin-top: 8px;
+  color: var(--color-error);
+  font-size: 0.9rem;
 }
