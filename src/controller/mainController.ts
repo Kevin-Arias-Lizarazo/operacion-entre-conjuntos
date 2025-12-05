@@ -21,13 +21,13 @@ export interface IModalState {
 
 export function useMainController() {
   // --- ESTADOS ---
-  const [baseSets, setBaseSets] = useState<TBaseSetCollection>(new Map());
-  const [calculatedSets, setCalculatedSets] = useState<TCalculatedSetCollection>(new Map());
-  const [customOperations, setCustomOperations] = useState<Map<string, ICustomOperation>>(new Map());
+  const [baseSets, setBaseSets] = useState<TBaseSetCollection>(() => setsModel.getBaseSets());
+  const [calculatedSets, setCalculatedSets] = useState<TCalculatedSetCollection>(() => setsModel.getCalculatedSets());
+  const [customOperations, setCustomOperations] = useState<Map<string, ICustomOperation>>(() => operationsModel.getCustomOperations());
   const [errors, setErrors] = useState<IError[]>([]);
   const [isSidebarVisible, setIsSidebarVisible] = useState(false);
-  const [modalState, setModalState] = useState<IModalState>({ 
-    isOpen: false, title: '', message: '', targetName: null, targetType: null, dependencies: [] 
+  const [modalState, setModalState] = useState<IModalState>({
+    isOpen: false, title: '', message: '', targetName: null, targetType: null, dependencies: []
   });
 
   // --- SINCRONIZACIÓN CON LOS MODELOS ---
@@ -39,7 +39,7 @@ export function useMainController() {
     };
     const setsUnsubscribe = setsModel.eventManager.on('change', syncAll);
     const opsUnsubscribe = operationsModel.eventManager.on('change', syncAll);
-    syncAll();
+    // syncAll(); // No longer needed as initial state is set correctly
     return () => {
       setsUnsubscribe();
       opsUnsubscribe();
@@ -50,7 +50,7 @@ export function useMainController() {
   const getDependencyTree = useCallback((name: string): string[] => {
     const dependencies = new Set<string>();
     const toCheck = [name];
-    
+
     while (toCheck.length > 0) {
       const currentName = toCheck.pop()!;
       if (dependencies.has(currentName)) continue;
@@ -130,7 +130,7 @@ export function useMainController() {
   const handleRemoveBaseSet = createDeleteHandler('baseSet');
   const handleRemoveCalculatedSet = createDeleteHandler('calculatedSet');
   const handleRemoveOperation = createDeleteHandler('operation');
-  
+
   // ... (otros manejadores con la corrección)
   const addError = useCallback((message: string) => {
     setErrors(prev => [{ message, timestamp: new Date().toLocaleTimeString() }, ...prev].slice(0, 10));

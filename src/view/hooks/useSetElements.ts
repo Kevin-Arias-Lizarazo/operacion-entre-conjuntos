@@ -1,41 +1,60 @@
-import { useState, useCallback } from 'react';
+import { ChangeEvent, useState, useEffect } from 'react';
+import { InputElement } from './useSetName';
 
-// Hook para gestionar la lógica del input de los ELEMENTOS del conjunto
-export const useSetElements = (
-  initialElements: string[],
-  onUpdate: (newElements: string[]) => void
-) => {
-  // Convertimos el array inicial a un string para el input
-  const [elementsStr, setElementsStr] = useState(initialElements.join(', '));
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setElementsStr(e.target.value);
-  };
-
-  const handleBlur = () => {
-    // 1. Limpiar y procesar el string para crear un array de elementos
-    const cleanedStr = elementsStr.replace(/\s/g, ''); // Quitar espacios
-    const newElements = cleanedStr.split(',').filter(el => el !== ''); // Dividir por comas y quitar vacíos
-    const uniqueElements = Array.from(new Set(newElements)); // Asegurar elementos únicos
-
-    // 2. Comprobar si los elementos han cambiado realmente
-    const initialElementsSet = new Set(initialElements);
-    const newElementsSet = new Set(uniqueElements);
-
-    let areEqual = initialElementsSet.size === newElementsSet.size && [...initialElementsSet].every(value => newElementsSet.has(value));
-
-    if (!areEqual) {
-      onUpdate(uniqueElements);
-    }
-    
-    // 3. Reformatear el input para mostrar el valor limpio
-    setElementsStr(uniqueElements.join(', '));
-  };
-
-  return {
-    value: elementsStr,
-    onChange: handleChange,
-    onBlur: handleBlur,
-    placeholder: 'elem1,elem2,elem3'
-  };
+const REGEX = {
+  ELEMENTS_CHARACTERS: /^[a-z0-9\u00C0-\u017F]+$/,
 };
+
+/**
+ * Hook para manejar los elementos de un conjunto.
+ * Reglas:
+ * - Elementos separados por coma.
+ * - Sin comas trailing.
+ * - Solo letras minúsculas, números y tildes.
+ */
+export function useSetElements(
+  initialValue: string | null,
+  initialValues: string[] | null,
+  id: string,
+  update: (id: string, valores: string[]) => void
+): InputElement {
+  const [value, setValue] = useState(
+    initialValue !== null
+      ? initialValue
+      : initialValues !== null
+        ? initialValues.join(',')
+        : ''
+  );
+
+  // Sincronizar estado cuando cambian las props (ej: actualización externa del conjunto Universo)
+  useEffect(() => {
+    if (initialValues !== null) {
+      setValue(initialValues.join(','));
+    }
+  }, [initialValues]);
+
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const newValue = event.target.value;
+    const elements = newValue.split(',');
+    const lastElement = elements[elements.length - 1];
+
+    if (
+      newValue.length < value.length || // Permite borrar
+      newValue.slice(-1) === ',' || // Permite añadir comas
+      lastElement === '' || // Permite borrar un elemento por completo
+      REGEX.ELEMENTS_CHARACTERS.test(lastElement)
+    ) {
+      setValue(newValue.toLowerCase());
+    }
+  };
+
+  const handleBlur = (): void => {
+    // Eliminar comas al final y espacios en blanco
+    const cleanedValue = value.replace(/,\s*$/, '').trim();
+    setValue(cleanedValue);
+    const finalElements = cleanedValue.split(',').filter((el) => el !== '');
+    update(id, finalElements);
+  };
+
+  return { value, onChange: handleChange, type: 'text', onBlur: handleBlur };
+}

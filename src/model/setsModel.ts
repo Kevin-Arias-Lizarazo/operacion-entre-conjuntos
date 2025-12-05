@@ -28,8 +28,13 @@ class SetsModel {
   public readonly eventManager = new EventManager();
 
   constructor() {
-    this.addBaseSet('A', new Set(['1', '2', '3', '4']));
-    this.addBaseSet('B', new Set(['3', '4', '5', '6']));
+    this.load();
+    if (this.baseSets.size === 0) {
+      this.addBaseSet('A', new Set(['1', '2', '3', '4']));
+      this.addBaseSet('B', new Set(['3', '4', '5', '6']));
+      this.addBaseSet('C', new Set(['5', '6', '7', '8']));
+    }
+    this.updateUniversalSet();
   }
 
   // --- GETTERS ---
@@ -43,24 +48,75 @@ class SetsModel {
 
   private notifyChange() {
     this.eventManager.emit('change');
+    this.save();
+  }
+
+  private save() {
+    try {
+      const baseSetsData = Array.from(this.baseSets.entries()).map(([name, set]) => [name, Array.from(set)]);
+      const calculatedSetsData = Array.from(this.calculatedSets.values()).map(s => ({ name: s.name, definition: s.definition }));
+
+      localStorage.setItem('baseSets', JSON.stringify(baseSetsData));
+      localStorage.setItem('calculatedSets', JSON.stringify(calculatedSetsData));
+    } catch (e) {
+      console.error('Error saving sets:', e);
+    }
+  }
+
+  private load() {
+    try {
+      const baseSetsData = localStorage.getItem('baseSets');
+      if (baseSetsData) {
+        const parsedBase = JSON.parse(baseSetsData);
+        this.baseSets = new Map(parsedBase.map(([name, elements]: [string, string[]]) => [name, new Set(elements)]));
+      }
+
+      const calculatedSetsData = localStorage.getItem('calculatedSets');
+      if (calculatedSetsData) {
+        const parsedCalculated = JSON.parse(calculatedSetsData);
+        // Re-definir conjuntos calculados para restablecer dependencias y listeners
+        parsedCalculated.forEach((item: { name: string, definition: string }) => {
+          this.defineCalculatedSet(item.name, item.definition);
+        });
+      }
+    } catch (e) {
+      console.error('Error loading sets:', e);
+    }
   }
 
   // --- GESTIÓN DE CONJUNTOS BASE ---
 
+  private updateUniversalSet() {
+    const allElements = new Set<string>();
+    this.baseSets.forEach((elements, name) => {
+      if (name !== 'U') {
+        elements.forEach(e => allElements.add(e));
+      }
+    });
+    this.baseSets.set('U', allElements);
+    this.eventManager.emit('U');
+    // We don't call notifyChange here to avoid infinite recursion if called from within a change handler, 
+    // but since this is internal, it should be fine. However, 'U' is derived, so we might not need to save it explicitly 
+    // if we always recalculate it on load. But for consistency with views, we save it.
+  }
+
   public addBaseSet(name: string, elements?: TSet): { success: boolean, error?: string } {
+    if (name === 'U') return { success: false, error: "El conjunto 'U' es reservado para el Universo." };
     if (!/^[A-Z]$/.test(name) || this.baseSets.has(name) || this.calculatedSets.has(name)) {
       return { success: false, error: `Nombre de conjunto inválido o ya en uso: "${name}"` };
     }
     this.baseSets.set(name, elements || new Set());
+    this.updateUniversalSet();
     this.eventManager.emit(name);
     this.notifyChange();
     return { success: true };
   }
 
   public removeBaseSet(name: string): boolean {
+    if (name === 'U') return false; // Cannot remove Universal Set
     const success = this.baseSets.delete(name);
     if (success) {
-      // Emitir el evento para que los dependientes sepan que ha cambiado (y entrarán en estado de error).
+      this.updateUniversalSet();
       this.eventManager.emit(name);
       this.notifyChange();
     }
@@ -68,8 +124,9 @@ class SetsModel {
   }
 
   public renameBaseSet(oldName: string, newName: string): { success: boolean, error?: string } {
+    if (oldName === 'U' || newName === 'U') return { success: false, error: "No se puede renombrar o usar el nombre del conjunto Universo 'U'." };
     if (!this.baseSets.has(oldName)) return { success: false, error: "El conjunto a renombrar no existe." };
-    if (oldName === newName) return { success: true }; // No hay nada que hacer
+    if (oldName === newName) return { success: true };
     if (!/^[A-Z]$/.test(newName) || this.baseSets.has(newName) || this.calculatedSets.has(newName)) {
       return { success: false, error: `El nuevo nombre "${newName}" es inválido o ya está en uso.` };
     }
@@ -78,17 +135,16 @@ class SetsModel {
     this.baseSets.delete(oldName);
     this.baseSets.set(newName, elements);
 
-    // Notificar a los que dependían del nombre antiguo para que recalculen y fallen
+    this.updateUniversalSet();
+
     this.eventManager.emit(oldName);
-    // Notificar a los que (potencialmente) dependían del nuevo para que recalculen y funcionen
     this.eventManager.emit(newName);
 
-    // Actualizar dependencias en conjuntos calculados
     this.calculatedSets.forEach(calcSet => {
       if (calcSet.dependencies.includes(oldName)) {
         const newDefinition = calcSet.definition.replace(new RegExp(`\\b${oldName}\\b`, 'g'), newName);
-        this.removeCalculatedSet(calcSet.name, true); // Eliminar sin notificar cambio global aún
-        this.defineCalculatedSet(calcSet.name, newDefinition); 
+        this.removeCalculatedSet(calcSet.name, true);
+        this.defineCalculatedSet(calcSet.name, newDefinition);
       }
     });
 
@@ -97,106 +153,191 @@ class SetsModel {
   }
 
   public updateBaseSetElements(name: string, elements: TSet): boolean {
+    if (name === 'U') return false; // Cannot manually update Universal Set
     if (!this.baseSets.has(name)) return false;
     this.baseSets.set(name, elements);
+    this.updateUniversalSet();
     this.eventManager.emit(name);
     this.notifyChange();
     return true;
   }
-  
+
   // --- GESTIÓN DE CONJUNTOS CALCULADOS ---
 
-  private _parseDefinition(definition: string): { dependencies: string[], opDependency?: ICalculatedSet['opDependency'], error?: string } {
-    const tokens = definition.split(' ').filter(t => t);
+  // Parser Recursivo y Lógica de Evaluación
+  private tempResults = new Map<string, TSet>();
 
-    if (tokens.length < 2) {
-        return { error: "La expresión es demasiado corta." , dependencies: []};
+  private tokenize(expression: string): string[] {
+    return expression
+      .replace(/\(/g, ' ( ')
+      .replace(/\)/g, ' ) ')
+      .trim()
+      .split(/\s+/)
+      .filter(t => t.length > 0);
+  }
+
+  private resolveToken(token: string, dependencies: Set<string>): TSet {
+    if (this.tempResults.has(token)) return this.tempResults.get(token)!;
+
+    // Resolver conjunto base
+    if (this.baseSets.has(token)) {
+      dependencies.add(token);
+      return this.baseSets.get(token)!;
     }
-    
-    // CASO 1: Operación base (ej: X u Y)
-    if (tokens.length === 3 && tokens[1] in BASE_OPERATIONS) {
-      const [dep1, , dep2] = tokens;
-      if (!this.baseSets.has(dep1) && !this.calculatedSets.has(dep1)) return { error: `El conjunto "${dep1}" no existe.`, dependencies: [] };
-      if (!this.baseSets.has(dep2) && !this.calculatedSets.has(dep2)) return { error: `El conjunto "${dep2}" no existe.`, dependencies: [] };
-      return { dependencies: [dep1, dep2] };
+    // Resolver conjunto calculado
+    if (this.calculatedSets.has(token)) {
+      dependencies.add(token);
+      return this.calculatedSets.get(token)!.result;
     }
 
-    // CASO 2: Operación personalizada (ej: MI_OP X Y)
-    const opName = tokens[0];
-    const opArgs = tokens.slice(1);
-    const customOp = operationsModel.customOperations.get(opName);
+    // Resolver operación personalizada compacta: mi_op(A,B)
+    const customOpMatch = token.match(/^([a-z_]+)\((.+)\)$/);
+    if (customOpMatch) {
+      const opName = customOpMatch[1];
+      const argsStr = customOpMatch[2];
+      const args = argsStr.split(',').map(a => a.trim());
 
-    if (customOp) {
-      if (customOp.params.length !== opArgs.length) {
-        return { error: `La operación "${opName}" espera ${customOp.params.length} argumentos, pero recibió ${opArgs.length}.`, dependencies: [] };
+      const op = operationsModel.customOperations.get(opName);
+      if (!op) throw new Error(`Operación no encontrada: ${opName}`);
+      if (op.params.length !== args.length) throw new Error(`Argumentos incorrectos para ${opName}`);
+
+      const argSets = new Map<string, TSet>();
+      for (let i = 0; i < op.params.length; i++) {
+        argSets.set(op.params[i], this.resolveToken(args[i], dependencies));
       }
-      for (const arg of opArgs) {
-        if (!this.baseSets.has(arg) && !this.calculatedSets.has(arg)) {
-          return { error: `El conjunto "${arg}" usado como argumento no existe.`, dependencies: [] };
+
+      // Lógica recursiva para operaciones complejas dentro de la llamada funcional
+      // Mapeamos los argumentos a IDs temporales y evaluamos la expresión de la operación
+      const argMap = new Map<string, string>();
+      op.params.forEach((param) => {
+        const id = `__ARG_${param}_${Math.random().toString(36).substr(2, 5)}`;
+        this.tempResults.set(id, argSets.get(param)!);
+        argMap.set(param, id);
+      });
+
+      const opTokens = op.expression.map(t => argMap.get(t) || t);
+      return this.evaluateRecursiveLogic([...opTokens], dependencies);
+    }
+
+    throw new Error(`Identificador desconocido: "${token}"`);
+  }
+
+  private evaluateFlatExpressionLogic(tokens: string[], dependencies: Set<string>): TSet {
+    if (tokens.length === 0) return new Set();
+
+    const resolved: (TSet | string)[] = [];
+    for (const t of tokens) {
+      if (t in BASE_OPERATIONS || operationsModel.customOperations.has(t)) resolved.push(t);
+      else resolved.push(this.resolveToken(t, dependencies));
+    }
+
+    if (resolved.length % 2 === 0) throw new Error("Expresión incompleta");
+
+    let current = resolved[0] as TSet;
+    for (let i = 1; i < resolved.length; i += 2) {
+      const op = resolved[i] as string;
+      const next = resolved[i + 1] as TSet;
+
+      let func = BASE_OPERATIONS[op as keyof typeof BASE_OPERATIONS];
+
+      if (!func) {
+        const customOp = operationsModel.customOperations.get(op);
+        if (customOp) {
+          // Lógica para operaciones personalizadas complejas (Infix)
+          // 1. Mapear argumentos a parámetros
+          // customOp.params[0] -> current (primer operando)
+          // customOp.params[1] -> next (segundo operando)
+
+          const argMap = new Map<string, string>();
+          // Generamos IDs temporales para los operandos actuales para evitar re-evaluación
+          const idA = `__ARG_A_${Math.random().toString(36).substr(2, 5)}`;
+          const idB = `__ARG_B_${Math.random().toString(36).substr(2, 5)}`;
+
+          this.tempResults.set(idA, current);
+          this.tempResults.set(idB, next);
+
+          argMap.set(customOp.params[0], idA);
+          argMap.set(customOp.params[1], idB);
+
+          // 2. Sustituir parámetros en la expresión de la operación por los IDs de los argumentos
+          const opTokens = customOp.expression.map(t => argMap.get(t) || t);
+
+          // 3. Evaluar recursivamente la expresión resultante
+          // Usamos evaluateRecursiveLogic para manejar paréntesis dentro de la definición de la op
+          current = this.evaluateRecursiveLogic([...opTokens], dependencies);
+          continue;
+        }
+        throw new Error(`Operador inválido: ${op}`);
+      }
+
+      current = func(current, next);
+    }
+    return current;
+  }
+
+  private evaluateRecursiveLogic(tokens: string[], dependencies: Set<string>): TSet {
+    while (tokens.includes(')')) {
+      const closeIndex = tokens.indexOf(')');
+      let openIndex = -1;
+      for (let i = closeIndex - 1; i >= 0; i--) {
+        if (tokens[i] === '(') {
+          openIndex = i;
+          break;
         }
       }
-      return {
-        dependencies: opArgs,
-        opDependency: { name: opName, args: opArgs }
-      };
-    }
+      if (openIndex === -1) throw new Error("Paréntesis desbalanceados");
 
-    return { error: `Sintaxis no reconocida. Use "A op B" o "OPERACION A B".`, dependencies: [] };
+      const innerTokens = tokens.slice(openIndex + 1, closeIndex);
+      const innerResult = this.evaluateFlatExpressionLogic(innerTokens, dependencies);
+
+      const tempId = `__TEMP_${Math.random().toString(36).substr(2, 5)}`;
+      this.tempResults.set(tempId, innerResult);
+      tokens.splice(openIndex, closeIndex - openIndex + 1, tempId);
+    }
+    return this.evaluateFlatExpressionLogic(tokens, dependencies);
+  }
+
+  // Métodos Públicos y Privados de Gestión
+
+  private _parseDefinition(definition: string): { dependencies: string[], opDependency?: ICalculatedSet['opDependency'], error?: string } {
+    try {
+      const tokens = this.tokenize(definition);
+      const deps = new Set<string>();
+
+      // Simulación de evaluación para extraer dependencias y validar sintaxis
+      this.tempResults.clear();
+      this.evaluateRecursiveLogic([...tokens], deps); // Copia de tokens porque splice los modifica
+
+      return { dependencies: Array.from(deps) };
+    } catch (e: any) {
+      return { error: e.message, dependencies: [] };
+    }
   }
 
   private _recalculateSet(name: string): { result: TSet, error?: string } {
     const setInfo = this.calculatedSets.get(name);
-    if (!setInfo) return { result: new Set(), error: "El conjunto no existe." };
+    if (!setInfo) return { result: new Set(), error: "Set no encontrado" };
 
-    // Comprobar si las dependencias directas siguen existiendo
-    for (const dep of setInfo.dependencies) {
-      if (!this.baseSets.has(dep) && !this.calculatedSets.has(dep)) {
-        return { result: new Set(), error: `Dependencia rota: El conjunto "${dep}" fue eliminado o renombrado.` };
-      }
+    try {
+      this.tempResults.clear();
+      const tokens = this.tokenize(setInfo.definition);
+      const deps = new Set<string>();
+      const result = this.evaluateRecursiveLogic(tokens, deps);
+      return { result };
+    } catch (e: any) {
+      return { result: new Set(), error: e.message };
     }
-
-    if (setInfo.opDependency) {
-      const op = operationsModel.customOperations.get(setInfo.opDependency.name);
-      if (!op) return { result: new Set(), error: `La operación "${setInfo.opDependency.name}" ya no existe.` };
-
-      const argSets = new Map<string, TSet>();
-      for(let i = 0; i < op.params.length; i++) {
-        const paramName = op.params[i];
-        const argSetName = setInfo.opDependency.args[i];
-        const argSet = this.baseSets.get(argSetName) || this.calculatedSets.get(argSetName)?.result;
-        if (!argSet) return { result: new Set(), error: 'Error interno obteniendo argumentos.'};
-        argSets.set(paramName, argSet);
-      }
-      
-      // Ejecución de la operación (simplificado para 1-op)
-      const [paramA, opSymbol, paramB] = op.expression;
-      const setA = argSets.get(paramA)!;
-      const setB = argSets.get(paramB)!;
-      const baseOpFunc = BASE_OPERATIONS[opSymbol as keyof typeof BASE_OPERATIONS];
-      return { result: baseOpFunc(setA, setB) };
-
-    } else { // Es una operación base
-      const [dep1, opSymbol, dep2] = setInfo.definition.split(' ').filter(t => t);
-      const set1 = this.baseSets.get(dep1) || this.calculatedSets.get(dep1)?.result;
-      const set2 = this.baseSets.get(dep2) || this.calculatedSets.get(dep2)?.result;
-      const operation = BASE_OPERATIONS[opSymbol as keyof typeof BASE_OPERATIONS];
-      if (set1 && set2 && operation) {
-        return { result: operation(set1, set2) };
-      }
-    }
-
-    return { result: new Set(), error: "Error al calcular la expresión." };
   }
 
-  private removeCalculatedSet(name: string, silent = false): boolean {
+  public removeCalculatedSet(name: string, silent = false): boolean {
     const setToRemove = this.calculatedSets.get(name);
     if (!setToRemove) return false;
 
     setToRemove.listeners.forEach(unsub => unsub());
     this.calculatedSets.delete(name);
-    
+
     if (!silent) {
-      this.eventManager.emit(name); // Notificar que el conjunto ya no existe
+      this.eventManager.emit(name);
       this.notifyChange();
     }
     return true;
@@ -206,8 +347,7 @@ class SetsModel {
     if (!/^[A-Z]$/.test(name) || this.baseSets.has(name)) {
       return { success: false, error: `Nombre de conjunto inválido o ya en uso: "${name}"` };
     }
-    // Si el conjunto ya existe, lo eliminamos primero para "actualizarlo"
-    if(this.calculatedSets.has(name)){
+    if (this.calculatedSets.has(name)) {
       this.removeCalculatedSet(name, true);
     }
 
@@ -216,12 +356,11 @@ class SetsModel {
       return { success: false, error: parseResult.error };
     }
 
-    const { dependencies, opDependency } = parseResult;
+    const { dependencies } = parseResult;
 
     const callback = () => {
       const { result, error } = this._recalculateSet(name);
       const currentSet = this.calculatedSets.get(name)!;
-      // Si el set fue eliminado mientras se recalculaba (ej. por un rename)
       if (!currentSet) return;
       currentSet.result = result;
       currentSet.error = error;
@@ -233,27 +372,34 @@ class SetsModel {
     dependencies.forEach(dep => {
       listeners.push(this.eventManager.on(dep, callback));
     });
-    
-    if (opDependency) {
-        listeners.push(
-            operationsModel.eventManager.on(`OP_CHANGE_${opDependency.name}`, callback)
-        );
-    }
+
+    listeners.push(operationsModel.eventManager.on('change', callback));
 
     const newSet: ICalculatedSet = {
       name,
       definition,
       dependencies,
-      opDependency,
       result: new Set(),
       listeners,
     };
 
     this.calculatedSets.set(name, newSet);
-    callback(); // Calcular el valor inicial
+    callback();
     this.notifyChange();
 
     return { success: true };
+  }
+
+  public previewOperation(definition: string): { result?: string[], error?: string } {
+    try {
+      this.tempResults.clear();
+      const tokens = this.tokenize(definition);
+      const deps = new Set<string>();
+      const resultSet = this.evaluateRecursiveLogic(tokens, deps);
+      return { result: Array.from(resultSet) };
+    } catch (e: any) {
+      return { error: e.message };
+    }
   }
 }
 

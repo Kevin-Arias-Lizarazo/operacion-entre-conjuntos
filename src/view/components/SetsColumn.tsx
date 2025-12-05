@@ -17,8 +17,7 @@ const SetsColumn: React.FC<IProps> = ({ sets, onUpdateElements, onAddSet, onRemo
   return (
     <section className="column">
       <header className="column-header">
-        <h2>Conjuntos Base</h2>
-        <button onClick={onAddSet} className="add-btn">+</button>
+        <h2>Conjuntos</h2>
       </header>
       <div className="column-content">
         {setsArray.map(([name, elements]) => (
@@ -32,6 +31,9 @@ const SetsColumn: React.FC<IProps> = ({ sets, onUpdateElements, onAddSet, onRemo
           />
         ))}
       </div>
+      <button onClick={onAddSet} className="add-btn-primary" title="Agregar nuevo conjunto">
+        + Agregar Conjunto
+      </button>
     </section>
   );
 };

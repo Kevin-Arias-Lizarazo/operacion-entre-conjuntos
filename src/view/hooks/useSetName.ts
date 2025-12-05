@@ -1,36 +1,46 @@
-import { useState, useEffect } from 'react';
+import { ChangeEvent, FocusEvent, useState } from 'react';
 
-// Hook para gestionar la lógica del input del NOMBRE del conjunto
-export const useSetName = (
-  initialName: string,
-  onRename: (newName: string) => void
-) => {
-  const [name, setName] = useState(initialName);
+export interface InputElement {
+  value: string;
+  onChange: (e: ChangeEvent<HTMLInputElement>) => void;
+  onBlur: (e: FocusEvent<HTMLInputElement>) => void;
+  type: string;
+}
 
-  // EFECTO: Sincronizar el estado interno si la prop inicial cambia desde el padre
-  useEffect(() => {
-    setName(initialName);
-  }, [initialName]);
+const REGEX = {
+  ONLY_UPPERCASE_LETTERS: /^[A-Z]$/,
+};
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const upperCaseValue = e.target.value.toUpperCase().replace(/[^A-Z]/g, '');
-    setName(upperCaseValue);
-  };
+/**
+ * Hook para manejar el nombre de un conjunto.
+ * Reglas:
+ * - Solo letras mayúsculas.
+ * - Sin espacios.
+ */
+export function useSetName(
+  initialValue: string,
+  id: string,
+  update: (name: string, newName: string) => void = () => { }
+): InputElement {
+  const [value, setValue] = useState<string>(initialValue);
 
-  const handleBlur = () => {
-    // Llamar a la función de renombrado solo si el nombre ha cambiado y no está vacío
-    if (name !== initialName && name.trim() !== '') {
-      onRename(name);
-    } else {
-      // Si el nombre no cambió o está vacío, revertir al valor original para evitar inconsistencias
-      setName(initialName);
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const newValue = event.target.value.toUpperCase().replace(/\s/g, '');
+    if (
+      newValue === '' ||
+      REGEX.ONLY_UPPERCASE_LETTERS.test(newValue.slice(-1))
+    ) {
+      setValue(newValue);
     }
   };
 
-  return {
-    value: name,
-    onChange: handleChange,
-    onBlur: handleBlur,
-    maxLength: 15
+  const handleBlur = (): void => {
+    if (value.length === 0) {
+      setValue(initialValue);
+    } else {
+      update(id, value);
+    }
   };
-};
+
+  return { value, onChange: handleChange, type: 'text', onBlur: handleBlur };
+}

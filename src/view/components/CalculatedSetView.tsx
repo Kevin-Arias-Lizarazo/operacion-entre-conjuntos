@@ -11,28 +11,33 @@ interface IProps {
  * Muestra un único conjunto calculado, su definición y su resultado.
  */
 const CalculatedSetView: React.FC<IProps> = ({ set, onRemove }) => {
-  const elementsString = Array.from(set.result).join(', ');
+  const elementsString = Array.from(set.result).sort().join(', ');
 
   return (
-    <div className="calculated-set-view set-item-wrapper">
-      <div className="set-item">
-        <span className="set-name">{set.name}</span>
-        <span className="set-equals"> = </span>
-        <span className="set-definition">{set.definition}</span>
-        <div className="set-result">
-          <span className="set-brace">{'{'}</span>
-          <span className="set-elements">{elementsString}</span>
-          <span className="set-brace">{'}'}</span>
-          {set.error && <span className="error-badge">ERROR</span>}
+    <div className="calculated-set-view">
+      <div className="header">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span className="name">{set.name}</span>
+          <span className="definition">= {set.definition}</span>
         </div>
+        <button
+          onClick={() => onRemove(set.name)}
+          className="delete-button"
+          title="Eliminar conjunto calculado"
+        >
+          &times;
+        </button>
       </div>
-      <button 
-        onClick={() => onRemove(set.name)} 
-        className="delete-button"
-        aria-label={`Eliminar conjunto ${set.name}`}
-      >
-        &times;
-      </button>
+
+      {!set.error ? (
+        <div className="result">
+          {'{ '}{elementsString || '∅'}{' }'}
+        </div>
+      ) : (
+        <div className="error">
+          {set.error}
+        </div>
+      )}
     </div>
   );
 };
